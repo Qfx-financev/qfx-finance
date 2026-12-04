@@ -40,8 +40,13 @@ export class AdminController {
   }
 
   @Patch('transactions/:id/approve')
-  approveTransaction(@Param('id') id: string, @Request() req) {
-    return this.adminService.approveTransaction(id, req.user.id);
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  approveTransaction(
+    @Param('id') id: string,
+    @Request() req,
+    @Body() body: { transactionHash: string; verificationNote: string },
+  ) {
+    return this.adminService.approveTransaction(id, req.user.id, body);
   }
 
   @Get('kyc/documents')
