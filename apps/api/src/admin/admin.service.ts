@@ -70,6 +70,20 @@ export class AdminService {
         throw new ConflictException('Only pending transactions can be confirmed');
       }
 
+      const duplicateReference = await p.transaction.findFirst({
+        where: {
+          id: { not: txId },
+          metadata: {
+            path: ['adminVerification', 'transactionHash'],
+            equals: transactionHash,
+          },
+        },
+        select: { id: true },
+      });
+      if (duplicateReference) {
+        throw new ConflictException('This transaction hash/reference has already been used');
+      }
+
       const metadata = (tx.metadata && typeof tx.metadata === 'object' && !Array.isArray(tx.metadata))
         ? tx.metadata as Record<string, any>
         : {};
