@@ -82,9 +82,25 @@ export default function AdminPage() {
   };
 
   const approveTransaction = async (txId: string) => {
-    await fetch(`${API}/admin/transactions/${txId}/approve`, { method: 'PATCH', headers });
-    setFeedback('Transaction approved'); fetchTransactions();
-    setTimeout(() => setFeedback(''), 3000);
+    const transactionHash = window.prompt('Enter the blockchain transaction hash or payment receipt reference:')?.trim();
+    if (!transactionHash) return;
+    const verificationNote = window.prompt('Record how you independently verified the payment (blockchain explorer/provider receipt, amount and receiving address):')?.trim();
+    if (!verificationNote) return;
+    setLoading(true);
+    try {
+      const response = await fetch(`${API}/admin/transactions/${txId}/approve`, {
+        method: 'PATCH', headers, body: JSON.stringify({ transactionHash, verificationNote }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'Could not confirm transaction');
+      setFeedback('Transaction verified and customer credited');
+      await fetchTransactions();
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : 'Confirmation failed');
+    } finally {
+      setLoading(false);
+      setTimeout(() => setFeedback(''), 5000);
+    }
   };
 
   if (!token) return (
@@ -227,7 +243,7 @@ export default function AdminPage() {
                         <td style={{ fontFamily:'monospace', fontWeight:600 }}>${Number(tx.amount).toFixed(2)}</td>
                         <td><span className={`badge ${tx.status==='COMPLETED'?'badge-success':tx.status==='PENDING'?'badge-pending':'badge-danger'}`}>{tx.status}</span></td>
                         <td style={{ color:'#6b7280' }}>{new Date(tx.createdAt).toLocaleDateString()}</td>
-                        <td>{tx.status==='PENDING'&&<button className="btn btn-primary" style={{ padding:'4px 10px', fontSize:'11px' }} onClick={()=>approveTransaction(tx.id)}>Approve</button>}</td>
+                        <td>{tx.status==='PENDING'&&<button className="btn btn-primary" style={{ padding:'4px 10px', fontSize:'11px' }} onClick={()=>approveTransaction(tx.id)} disabled={loading}>Verify & Confirm</button>}</td>
                       </tr>
                     ))}
                   </tbody>
