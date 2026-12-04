@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role, KycStatus, TransactionStatus } from '@prisma/client';
 
@@ -50,21 +50,68 @@ export class AdminService {
     return { data, meta: { total, page, limit } };
   }
 
-  async approveTransaction(txId: string, adminId: string) {
-    const tx = await this.prisma.transaction.findUnique({ where: { id: txId } });
-    if (!tx) throw new NotFoundException('Transaction not found');
+  /**
+   * Admin records an independent payment check and confirms a pending deposit.
+   * The transaction reference/hash and verification note are retained as evidence.
+   * The conditional status transition and balance credit share one DB transaction,
+   * so retries/concurrent admins cannot credit the same deposit twice.
+   */
+  async approveTransaction(txId: string, adminId: string, evidence: { transactionHash?: string; verificationNote?: string }) {
+    const transactionHash = evidence.transactionHash?.trim();
+    const verificationNote = evidence.verificationNote?.trim();
+    if (!transactionHash || !verificationNote) {
+      throw new BadRequestException('A transaction hash/reference and verification note are required');
+    }
 
     return this.prisma.$transaction(async (p) => {
-      if (tx.type === 'WITHDRAWAL') {
+      const tx = await p.transaction.findUnique({ where: { id: txId } });
+      if (!tx) throw new NotFoundException('Transaction not found');
+      if (tx.status !== TransactionStatus.PENDING) {
+        throw new ConflictException('Only pending transactions can be confirmed');
+      }
+
+      const metadata = (tx.metadata && typeof tx.metadata === 'object' && !Array.isArray(tx.metadata))
+        ? tx.metadata as Record<string, any>
+        : {};
+
+      const changed = await p.transaction.updateMany({
+        where: { id: txId, status: TransactionStatus.PENDING },
+        data: {
+          status: TransactionStatus.COMPLETED,
+          approvedBy: adminId,
+          metadata: {
+            ...metadata,
+            adminVerification: {
+              transactionHash,
+              verificationNote,
+              verifiedBy: adminId,
+              verifiedAt: new Date().toISOString(),
+              method: 'ADMIN_INDEPENDENT_REVIEW',
+            },
+          },
+        },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException('Transaction was already processed by another administrator');
+      }
+
+      if (tx.type === 'DEPOSIT') {
+        await p.user.update({
+          where: { id: tx.userId },
+          data: { balance: { increment: tx.amount } },
+        });
+      } else if (tx.type === 'WITHDRAWAL') {
+        const user = await p.user.findUnique({ where: { id: tx.userId } });
+        if (!user || user.balance.lessThan(tx.amount)) {
+          throw new BadRequestException('Customer balance is insufficient to approve this withdrawal');
+        }
         await p.user.update({
           where: { id: tx.userId },
           data: { balance: { decrement: tx.amount } },
         });
       }
-      return p.transaction.update({
-        where: { id: txId },
-        data: { status: TransactionStatus.COMPLETED, approvedBy: adminId },
-      });
+
+      return p.transaction.findUnique({ where: { id: txId } });
     });
   }
 
