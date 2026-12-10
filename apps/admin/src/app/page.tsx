@@ -18,6 +18,14 @@ export default function AdminPage() {
   const [miningProviders, setMiningProviders] = useState<any[]>([]);
   const [miningDevices, setMiningDevices] = useState<any[]>([]);
   const [catalogueError, setCatalogueError] = useState('');
+  const [editingInvestmentId, setEditingInvestmentId] = useState<string | null>(null);
+  const [editingMiningPlanId, setEditingMiningPlanId] = useState<string | null>(null);
+  const [editingProviderId, setEditingProviderId] = useState<string | null>(null);
+  const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
+  const [investmentForm, setInvestmentForm] = useState<any>({name:'',description:'',minimumAmount:'50',maximumAmount:'',termMonths:'3',riskDisclosure:'',feeDisclosure:''});
+  const [miningPlanForm, setMiningPlanForm] = useState<any>({name:'',description:'',minimumAmount:'',maximumAmount:'',hashrate:'',hashrateUnit:'TH/s',contractDurationDays:'',feeDisclosure:'',riskDisclosure:''});
+  const [providerForm, setProviderForm] = useState<any>({name:'',website:'',country:'',contactName:'',contactEmail:'',verificationNotes:''});
+  const [deviceForm, setDeviceForm] = useState<any>({label:'',location:'',providerId:'',manufacturer:'',model:'',serialNumber:'',algorithm:'SHA-256',hashrate:'',hashrateUnit:'TH/s',powerWatts:'',evidenceUrl:''});
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -67,6 +75,39 @@ export default function AdminPage() {
       setCatalogueError(error instanceof Error ? error.message : 'Could not load product records');
     }
   }, [token]);
+
+  const saveCatalogueRecord = async (path: string, id: string | null, payload: any, reset: () => void) => {
+    setLoading(true); setCatalogueError('');
+    try {
+      const response = await fetch(`${API}/admin/${path}${id ? `/${id}` : ''}`, {
+        method: id ? 'PATCH' : 'POST', headers, body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || 'Could not save record');
+      reset();
+      await fetchCatalogue();
+      setFeedback(id ? 'Record updated' : 'Record created');
+    } catch (error) {
+      setCatalogueError(error instanceof Error ? error.message : 'Save failed');
+    } finally { setLoading(false); }
+  };
+
+  const editInvestment = (plan: any) => {
+    setEditingInvestmentId(plan.id);
+    setInvestmentForm({name:plan.name,description:plan.description||'',minimumAmount:String(plan.minimumAmount),maximumAmount:plan.maximumAmount==null?'':String(plan.maximumAmount),termMonths:String(plan.termMonths),riskDisclosure:plan.riskDisclosure||'',feeDisclosure:plan.feeDisclosure||''});
+  };
+  const editMiningPlan = (plan: any) => {
+    setEditingMiningPlanId(plan.id);
+    setMiningPlanForm({name:plan.name,description:plan.description||'',minimumAmount:String(plan.minimumAmount),maximumAmount:plan.maximumAmount==null?'':String(plan.maximumAmount),hashrate:plan.hashrate==null?'':String(plan.hashrate),hashrateUnit:plan.hashrateUnit||'TH/s',contractDurationDays:plan.contractDurationDays==null?'':String(plan.contractDurationDays),feeDisclosure:plan.feeDisclosure||'',riskDisclosure:plan.riskDisclosure||''});
+  };
+  const editProvider = (provider: any) => {
+    setEditingProviderId(provider.id);
+    setProviderForm({name:provider.name,website:provider.website||'',country:provider.country||'',contactName:provider.contactName||'',contactEmail:provider.contactEmail||'',verificationNotes:provider.verificationNotes||''});
+  };
+  const editDevice = (device: any) => {
+    setEditingDeviceId(device.id);
+    setDeviceForm({label:device.label,location:device.location||'',providerId:device.providerId||'',manufacturer:device.manufacturer||'',model:device.model||'',serialNumber:device.serialNumber||'',algorithm:device.algorithm||'SHA-256',hashrate:device.hashrate==null?'':String(device.hashrate),hashrateUnit:device.hashrateUnit||'TH/s',powerWatts:device.powerWatts==null?'':String(device.powerWatts),evidenceUrl:device.evidenceUrl||''});
+  };
 
   useEffect(() => {
     const saved = localStorage.getItem('qfx-admin-token');
@@ -319,12 +360,26 @@ export default function AdminPage() {
               <p style={{ color:'#a0aec0', marginTop:'6px', lineHeight:1.6 }}>These are proposed plan settings, not active offers. Subscriptions, deposits into plans, automated returns and contract activation remain disabled pending legal, operational and compliance approval.</p>
             </div>
             {catalogueError && <div className="card" style={{ color:'#ff6b6b', marginBottom:'12px' }}>{catalogueError}</div>}
+            <form className="card" onSubmit={e=>{e.preventDefault();saveCatalogueRecord('investment-plans',editingInvestmentId,investmentForm,()=>{setEditingInvestmentId(null);setInvestmentForm({name:'',description:'',minimumAmount:'50',maximumAmount:'',termMonths:'3',riskDisclosure:'',feeDisclosure:''});});}} style={{marginBottom:'16px'}}>
+              <h3 style={{fontWeight:700,marginBottom:'12px'}}>{editingInvestmentId?'Edit investment plan':'Add investment plan'} · USD</h3>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:'10px'}}>
+                <input required placeholder="Plan name" value={investmentForm.name} onChange={e=>setInvestmentForm((f:any)=>({...f,name:e.target.value}))}/>
+                <input required type="number" min="0.01" step="0.01" placeholder="Minimum USD" value={investmentForm.minimumAmount} onChange={e=>setInvestmentForm((f:any)=>({...f,minimumAmount:e.target.value}))}/>
+                <input type="number" min="0.01" step="0.01" placeholder="Maximum USD (optional)" value={investmentForm.maximumAmount} onChange={e=>setInvestmentForm((f:any)=>({...f,maximumAmount:e.target.value}))}/>
+                <input required type="number" min="1" step="1" placeholder="Term months" value={investmentForm.termMonths} onChange={e=>setInvestmentForm((f:any)=>({...f,termMonths:e.target.value}))}/>
+              </div>
+              <textarea placeholder="Description" value={investmentForm.description} onChange={e=>setInvestmentForm((f:any)=>({...f,description:e.target.value}))}/>
+              <textarea placeholder="Risk disclosure" value={investmentForm.riskDisclosure} onChange={e=>setInvestmentForm((f:any)=>({...f,riskDisclosure:e.target.value}))}/>
+              <textarea placeholder="Fee disclosure" value={investmentForm.feeDisclosure} onChange={e=>setInvestmentForm((f:any)=>({...f,feeDisclosure:e.target.value}))}/>
+              <div style={{display:'flex',gap:'8px',marginTop:'10px'}}><button className="btn btn-primary" type="submit" disabled={loading}>{loading?'Saving...':editingInvestmentId?'Save changes':'Create draft'}</button>{editingInvestmentId&&<button type="button" className="btn btn-ghost" onClick={()=>{setEditingInvestmentId(null);setInvestmentForm({name:'',description:'',minimumAmount:'50',maximumAmount:'',termMonths:'3',riskDisclosure:'',feeDisclosure:''});}}>Cancel</button>}</div>
+              <p style={{fontSize:'11px',color:'#ffa502',marginTop:'8px'}}>New records are saved as drafts. Customer purchases cannot be enabled here.</p>
+            </form>
             <div className="card" style={{ padding:0, overflow:'hidden' }}>
               <div style={{ overflowX:'auto' }}>
-                <table><thead><tr><th>Plan</th><th>Term</th><th>Minimum</th><th>Maximum</th><th>Status</th><th>Purchases</th></tr></thead>
+                <table><thead><tr><th>Plan</th><th>Term</th><th>Minimum</th><th>Maximum</th><th>Status</th><th>Purchases</th><th>Action</th></tr></thead>
                   <tbody>
-                    {investmentPlans.map(plan=><tr key={plan.id}><td style={{fontWeight:600}}>{plan.name}</td><td>{plan.termMonths} months</td><td>${Number(plan.minimumAmount).toLocaleString()}</td><td>{plan.maximumAmount == null ? '—' : `${Number(plan.maximumAmount).toLocaleString()}`}</td><td>{plan.status}</td><td>{plan.isCustomerPurchaseEnabled ? 'Enabled' : 'Disabled'}</td></tr>)}
-                    {investmentPlans.length===0&&<tr><td colSpan={6} style={{textAlign:'center',color:'#6b7280'}}>No saved investment plans yet.</td></tr>}
+                    {investmentPlans.map(plan=><tr key={plan.id}><td style={{fontWeight:600}}>{plan.name}</td><td>{plan.termMonths} months</td><td>${Number(plan.minimumAmount).toLocaleString()}</td><td>{plan.maximumAmount == null ? '—' : `${Number(plan.maximumAmount).toLocaleString()}`}</td><td>{plan.status}</td><td>{plan.isCustomerPurchaseEnabled ? 'Enabled' : 'Disabled'}</td><td><button className="btn btn-ghost" type="button" onClick={()=>editInvestment(plan)}>Edit</button></td></tr>)}
+                    {investmentPlans.length===0&&<tr><td colSpan={7} style={{textAlign:'center',color:'#6b7280'}}>No saved investment plans yet.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -342,12 +397,28 @@ export default function AdminPage() {
               <p style={{ color:'#a0aec0', marginTop:'6px', lineHeight:1.6 }}>QFX has not yet verified mining equipment or a mining provider. No hashrate, mining output, price, payout or contract availability is represented as real.</p>
             </div>
             {catalogueError && <div className="card" style={{ color:'#ff6b6b', marginBottom:'12px' }}>{catalogueError}</div>}
+            <form className="card" onSubmit={e=>{e.preventDefault();saveCatalogueRecord('mining/plans',editingMiningPlanId,miningPlanForm,()=>{setEditingMiningPlanId(null);setMiningPlanForm({name:'',description:'',minimumAmount:'',maximumAmount:'',hashrate:'',hashrateUnit:'TH/s',contractDurationDays:'',feeDisclosure:'',riskDisclosure:''});});}} style={{marginBottom:'16px'}}>
+              <h3 style={{fontWeight:700,marginBottom:'12px'}}>{editingMiningPlanId?'Edit mining plan':'Add mining plan'} · USD</h3>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:'10px'}}>
+                <input required placeholder="Plan name" value={miningPlanForm.name} onChange={e=>setMiningPlanForm((f:any)=>({...f,name:e.target.value}))}/>
+                <input required type="number" min="0.01" step="0.01" placeholder="Minimum USD" value={miningPlanForm.minimumAmount} onChange={e=>setMiningPlanForm((f:any)=>({...f,minimumAmount:e.target.value}))}/>
+                <input type="number" min="0.01" step="0.01" placeholder="Maximum USD" value={miningPlanForm.maximumAmount} onChange={e=>setMiningPlanForm((f:any)=>({...f,maximumAmount:e.target.value}))}/>
+                <input type="number" min="1" step="1" placeholder="Hashrate (optional)" value={miningPlanForm.hashrate} onChange={e=>setMiningPlanForm((f:any)=>({...f,hashrate:e.target.value}))}/>
+                <input placeholder="Hashrate unit" value={miningPlanForm.hashrateUnit} onChange={e=>setMiningPlanForm((f:any)=>({...f,hashrateUnit:e.target.value}))}/>
+                <input type="number" min="1" step="1" placeholder="Duration days" value={miningPlanForm.contractDurationDays} onChange={e=>setMiningPlanForm((f:any)=>({...f,contractDurationDays:e.target.value}))}/>
+              </div>
+              <textarea placeholder="Description" value={miningPlanForm.description} onChange={e=>setMiningPlanForm((f:any)=>({...f,description:e.target.value}))}/>
+              <textarea placeholder="Risk disclosure" value={miningPlanForm.riskDisclosure} onChange={e=>setMiningPlanForm((f:any)=>({...f,riskDisclosure:e.target.value}))}/>
+              <textarea placeholder="Fee disclosure" value={miningPlanForm.feeDisclosure} onChange={e=>setMiningPlanForm((f:any)=>({...f,feeDisclosure:e.target.value}))}/>
+              <div style={{display:'flex',gap:'8px',marginTop:'10px'}}><button className="btn btn-primary" type="submit" disabled={loading}>{loading?'Saving...':editingMiningPlanId?'Save changes':'Create draft'}</button>{editingMiningPlanId&&<button type="button" className="btn btn-ghost" onClick={()=>{setEditingMiningPlanId(null);setMiningPlanForm({name:'',description:'',minimumAmount:'',maximumAmount:'',hashrate:'',hashrateUnit:'TH/s',contractDurationDays:'',feeDisclosure:'',riskDisclosure:''});}}>Cancel</button>}</div>
+              <p style={{fontSize:'11px',color:'#ffa502',marginTop:'8px'}}>No mining performance is claimed; customer purchases remain disabled.</p>
+            </form>
             <div className="card" style={{ padding:0, overflow:'hidden' }}>
               <div style={{ overflowX:'auto' }}>
-                <table><thead><tr><th>Plan</th><th>Minimum</th><th>Maximum</th><th>Duration</th><th>Status</th><th>Purchases</th></tr></thead>
+                <table><thead><tr><th>Plan</th><th>Minimum</th><th>Maximum</th><th>Duration</th><th>Status</th><th>Purchases</th><th>Action</th></tr></thead>
                   <tbody>
-                    {miningPlans.map(plan=><tr key={plan.id}><td style={{fontWeight:600}}>{plan.name}</td><td>${Number(plan.minimumAmount).toLocaleString()}</td><td>{plan.maximumAmount == null ? '—' : `${Number(plan.maximumAmount).toLocaleString()}`}</td><td>{plan.contractDurationDays ? `${plan.contractDurationDays} days` : '—'}</td><td>{plan.status}</td><td>{plan.isCustomerPurchaseEnabled ? 'Enabled' : 'Disabled'}</td></tr>)}
-                    {miningPlans.length===0&&<tr><td colSpan={6} style={{textAlign:'center',color:'#6b7280'}}>No saved mining plans yet.</td></tr>}
+                    {miningPlans.map(plan=><tr key={plan.id}><td style={{fontWeight:600}}>{plan.name}</td><td>${Number(plan.minimumAmount).toLocaleString()}</td><td>{plan.maximumAmount == null ? '—' : `${Number(plan.maximumAmount).toLocaleString()}`}</td><td>{plan.contractDurationDays ? `${plan.contractDurationDays} days` : '—'}</td><td>{plan.status}</td><td>{plan.isCustomerPurchaseEnabled ? 'Enabled' : 'Disabled'}</td><td><button className="btn btn-ghost" type="button" onClick={()=>editMiningPlan(plan)}>Edit</button></td></tr>)}
+                    {miningPlans.length===0&&<tr><td colSpan={7} style={{textAlign:'center',color:'#6b7280'}}>No saved mining plans yet.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -360,19 +431,50 @@ export default function AdminPage() {
             <h1 style={{ fontSize:'22px', fontWeight:700, marginBottom:'6px' }}>Mining Operations</h1>
             <p style={{ color:'#6b7280', marginBottom:'20px', fontSize:'13px' }}>Provider and equipment administration</p>
             {catalogueError && <div className="card" style={{ color:'#ff6b6b', marginBottom:'12px' }}>{catalogueError}</div>}
+            <form className="card" onSubmit={e=>{e.preventDefault();saveCatalogueRecord('mining/providers',editingProviderId,providerForm,()=>{setEditingProviderId(null);setProviderForm({name:'',website:'',country:'',contactName:'',contactEmail:'',verificationNotes:''});});}} style={{marginBottom:'14px'}}>
+              <h3 style={{fontWeight:700,marginBottom:'12px'}}>{editingProviderId?'Edit provider':'Register mining provider'}</h3>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:'10px'}}>
+                <input required placeholder="Provider name" value={providerForm.name} onChange={e=>setProviderForm((f:any)=>({...f,name:e.target.value}))}/>
+                <input placeholder="Website" value={providerForm.website} onChange={e=>setProviderForm((f:any)=>({...f,website:e.target.value}))}/>
+                <input placeholder="Country" value={providerForm.country} onChange={e=>setProviderForm((f:any)=>({...f,country:e.target.value}))}/>
+                <input placeholder="Contact name" value={providerForm.contactName} onChange={e=>setProviderForm((f:any)=>({...f,contactName:e.target.value}))}/>
+                <input type="email" placeholder="Contact email" value={providerForm.contactEmail} onChange={e=>setProviderForm((f:any)=>({...f,contactEmail:e.target.value}))}/>
+              </div>
+              <textarea placeholder="Verification notes / evidence summary" value={providerForm.verificationNotes} onChange={e=>setProviderForm((f:any)=>({...f,verificationNotes:e.target.value}))}/>
+              <div style={{display:'flex',gap:'8px',marginTop:'10px'}}><button className="btn btn-primary" type="submit" disabled={loading}>{loading?'Saving...':editingProviderId?'Save changes':'Register provider'}</button>{editingProviderId&&<button type="button" className="btn btn-ghost" onClick={()=>{setEditingProviderId(null);setProviderForm({name:'',website:'',country:'',contactName:'',contactEmail:'',verificationNotes:''});}}>Cancel</button>}</div>
+              <p style={{fontSize:'11px',color:'#ffa502',marginTop:'8px'}}>Registration does not mean the provider is verified.</p>
+            </form>
+            <form className="card" onSubmit={e=>{e.preventDefault();saveCatalogueRecord('mining/devices',editingDeviceId,deviceForm,()=>{setEditingDeviceId(null);setDeviceForm({label:'',location:'',providerId:'',manufacturer:'',model:'',serialNumber:'',algorithm:'SHA-256',hashrate:'',hashrateUnit:'TH/s',powerWatts:'',evidenceUrl:''});});}} style={{marginBottom:'14px'}}>
+              <h3 style={{fontWeight:700,marginBottom:'12px'}}>{editingDeviceId?'Edit equipment':'Register mining equipment'}</h3>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:'10px'}}>
+                <input required placeholder="Equipment label" value={deviceForm.label} onChange={e=>setDeviceForm((f:any)=>({...f,label:e.target.value}))}/>
+                <input required placeholder="Location" value={deviceForm.location} onChange={e=>setDeviceForm((f:any)=>({...f,location:e.target.value}))}/>
+                <select value={deviceForm.providerId} onChange={e=>setDeviceForm((f:any)=>({...f,providerId:e.target.value}))}><option value="">No provider assigned</option>{miningProviders.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                <input placeholder="Manufacturer" value={deviceForm.manufacturer} onChange={e=>setDeviceForm((f:any)=>({...f,manufacturer:e.target.value}))}/>
+                <input placeholder="Model" value={deviceForm.model} onChange={e=>setDeviceForm((f:any)=>({...f,model:e.target.value}))}/>
+                <input placeholder="Serial number" value={deviceForm.serialNumber} onChange={e=>setDeviceForm((f:any)=>({...f,serialNumber:e.target.value}))}/>
+                <input placeholder="Algorithm" value={deviceForm.algorithm} onChange={e=>setDeviceForm((f:any)=>({...f,algorithm:e.target.value}))}/>
+                <input type="number" min="0.0001" step="any" placeholder="Hashrate (optional)" value={deviceForm.hashrate} onChange={e=>setDeviceForm((f:any)=>({...f,hashrate:e.target.value}))}/>
+                <input placeholder="Hashrate unit" value={deviceForm.hashrateUnit} onChange={e=>setDeviceForm((f:any)=>({...f,hashrateUnit:e.target.value}))}/>
+                <input type="number" min="1" step="1" placeholder="Power watts" value={deviceForm.powerWatts} onChange={e=>setDeviceForm((f:any)=>({...f,powerWatts:e.target.value}))}/>
+                <input placeholder="Evidence URL" value={deviceForm.evidenceUrl} onChange={e=>setDeviceForm((f:any)=>({...f,evidenceUrl:e.target.value}))}/>
+              </div>
+              <div style={{display:'flex',gap:'8px',marginTop:'10px'}}><button className="btn btn-primary" type="submit" disabled={loading}>{loading?'Saving...':editingDeviceId?'Save changes':'Register equipment'}</button>{editingDeviceId&&<button type="button" className="btn btn-ghost" onClick={()=>{setEditingDeviceId(null);setDeviceForm({label:'',location:'',providerId:'',manufacturer:'',model:'',serialNumber:'',algorithm:'SHA-256',hashrate:'',hashrateUnit:'TH/s',powerWatts:'',evidenceUrl:''});}}>Cancel</button>}</div>
+              <p style={{fontSize:'11px',color:'#ffa502',marginTop:'8px'}}>Equipment records start as planned; registration does not verify deployment or capacity.</p>
+            </form>
             <div className="card" style={{ marginBottom:'14px' }}>
               <div style={{ display:'flex', justifyContent:'space-between', gap:'12px', flexWrap:'wrap' }}>
                 <div><strong>Mining providers</strong><p style={{ color:'#6b7280', marginTop:'5px' }}>{miningProviders.length} recorded; {miningProviders.filter(item=>item.status==='VERIFIED').length} verified.</p></div>
                 <span className="badge badge-warning">{miningProviders.filter(item=>item.status==='VERIFIED').length} verified</span>
               </div>
-              {miningProviders.map(provider=><p key={provider.id} style={{fontSize:'12px',color:'#a0aec0',marginTop:'8px'}}>{provider.name} · {provider.status} · {provider._count?.devices ?? 0} devices</p>)}
+              {miningProviders.map(provider=><p key={provider.id} style={{fontSize:'12px',color:'#a0aec0',marginTop:'8px'}}>{provider.name} · {provider.status} · {provider._count?.devices ?? 0} devices <button type="button" className="btn btn-ghost" onClick={()=>editProvider(provider)}>Edit</button></p>)}
             </div>
             <div className="card" style={{ marginBottom:'14px' }}>
               <div style={{ display:'flex', justifyContent:'space-between', gap:'12px', flexWrap:'wrap' }}>
                 <div><strong>Mining equipment</strong><p style={{ color:'#6b7280', marginTop:'5px' }}>{miningDevices.length} registered; {miningDevices.filter(item=>item.status==='DEPLOYED').length} deployed.</p></div>
                 <span className="badge badge-warning">{miningDevices.filter(item=>item.status==='DEPLOYED').length} deployed</span>
               </div>
-              {miningDevices.map(device=><p key={device.id} style={{fontSize:'12px',color:'#a0aec0',marginTop:'8px'}}>{device.label} · {device.status} · {device.provider?.name ?? 'No provider assigned'}</p>)}
+              {miningDevices.map(device=><p key={device.id} style={{fontSize:'12px',color:'#a0aec0',marginTop:'8px'}}>{device.label} · {device.status} · {device.provider?.name ?? 'No provider assigned'} <button type="button" className="btn btn-ghost" onClick={()=>editDevice(device)}>Edit</button></p>)}
             </div>
             <div className="card">
               <strong>Activation checklist</strong>
