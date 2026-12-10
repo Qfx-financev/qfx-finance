@@ -100,6 +100,9 @@ export class AdminService {
         currency: 'USD',
         minimumAmount,
         maximumAmount,
+        hashrate: body.hashrate == null || body.hashrate === '' ? null : this.requirePositiveNumber(body.hashrate, 'hashrate'),
+        hashrateUnit: typeof body.hashrateUnit === 'string' ? body.hashrateUnit : null,
+        contractDurationDays: body.contractDurationDays == null || body.contractDurationDays === '' ? null : Math.floor(this.requirePositiveNumber(body.contractDurationDays, 'contractDurationDays')),
         feeDisclosure: typeof body.feeDisclosure === 'string' ? body.feeDisclosure : null,
         riskDisclosure: typeof body.riskDisclosure === 'string' ? body.riskDisclosure : null,
         status: 'DRAFT',
@@ -117,6 +120,13 @@ export class AdminService {
       ? null : this.requirePositiveNumber(body.maximumAmount, 'maximumAmount');
     if (body.feeDisclosure !== undefined) data.feeDisclosure = body.feeDisclosure;
     if (body.riskDisclosure !== undefined) data.riskDisclosure = body.riskDisclosure;
+    if (body.hashrate !== undefined) data.hashrate = body.hashrate === null || body.hashrate === '' ? null : this.requirePositiveNumber(body.hashrate, 'hashrate');
+    if (body.hashrateUnit !== undefined) data.hashrateUnit = body.hashrateUnit;
+    if (body.contractDurationDays !== undefined) {
+      const days = this.requirePositiveNumber(body.contractDurationDays, 'contractDurationDays');
+      if (!Number.isInteger(days)) throw new BadRequestException('contractDurationDays must be a whole number');
+      data.contractDurationDays = days;
+    }
     const existing = await this.prisma.miningPlan.findUnique({ where: { id }, select: { minimumAmount: true, maximumAmount: true } });
     if (!existing) throw new NotFoundException('Mining plan not found');
     const effectiveMinimum = data.minimumAmount ?? Number(existing.minimumAmount);
@@ -179,6 +189,10 @@ export class AdminService {
         model: typeof body.model === 'string' ? body.model : null,
         serialNumber: typeof body.serialNumber === 'string' && body.serialNumber ? body.serialNumber : null,
         algorithm: typeof body.algorithm === 'string' && body.algorithm ? body.algorithm : 'SHA-256',
+        hashrate: body.hashrate == null || body.hashrate === '' ? null : this.requirePositiveNumber(body.hashrate, 'hashrate'),
+        hashrateUnit: typeof body.hashrateUnit === 'string' ? body.hashrateUnit : null,
+        powerWatts: body.powerWatts == null || body.powerWatts === '' ? null : Math.floor(this.requirePositiveNumber(body.powerWatts, 'powerWatts')),
+        evidenceUrl: typeof body.evidenceUrl === 'string' ? body.evidenceUrl : null,
         status: 'PLANNED',
       },
     });
@@ -189,9 +203,11 @@ export class AdminService {
     for (const key of ['label', 'location'] as const) {
       if (body[key] !== undefined) data[key] = this.requireText(body[key], key);
     }
-    for (const key of ['providerId', 'manufacturer', 'model', 'serialNumber', 'algorithm', 'evidenceUrl'] as const) {
+    for (const key of ['providerId', 'manufacturer', 'model', 'serialNumber', 'algorithm', 'evidenceUrl', 'hashrateUnit'] as const) {
       if (body[key] !== undefined) data[key] = body[key];
     }
+    if (body.hashrate !== undefined) data.hashrate = body.hashrate === null || body.hashrate === '' ? null : this.requirePositiveNumber(body.hashrate, 'hashrate');
+    if (body.powerWatts !== undefined) data.powerWatts = body.powerWatts === null || body.powerWatts === '' ? null : Math.floor(this.requirePositiveNumber(body.powerWatts, 'powerWatts'));
     if (body.status !== undefined && !['PLANNED', 'ORDERED', 'MAINTENANCE', 'RETIRED'].includes(body.status)) {
       throw new BadRequestException('Device deployment requires a separate verified evidence workflow');
     }
