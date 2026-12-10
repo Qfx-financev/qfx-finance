@@ -32,16 +32,8 @@ jobs:
         run: npm ls @prisma/client prisma --workspace=apps/api
       - name: Check Prisma CLI version
         run: ./apps/api/node_modules/.bin/prisma -v
-      - name: Prepare Prisma engine cache
-        run: |
-          ENGINE_HASH="605197351a3c8bdd595af2d2a9bc3025bca48ea2"
-          ENGINE_BINARY="$(find node_modules -path '*/@prisma/engines/libquery_engine-debian-openssl-3.0.x.so.node' -print -quit)"
-          test -n "$ENGINE_BINARY"
-          CACHE_DIR="$HOME/.cache/prisma/master/$ENGINE_HASH/debian-openssl-3.0.x"
-          mkdir -p "$CACHE_DIR"
-          cp "$ENGINE_BINARY" "$CACHE_DIR/libquery-engine"
-      - name: Generate Prisma client
-        run: ./apps/api/node_modules/.bin/prisma generate --schema prisma/schema.prisma
+      - name: Generate Prisma client for compile validation
+        run: ./apps/api/node_modules/.bin/prisma generate --no-engine --schema prisma/schema.prisma
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/qfx_ci
       - name: Build API
