@@ -24,8 +24,12 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts
       - name: Install dependencies
         run: npm ci
+      - name: Rebuild Prisma engines
+        run: npm rebuild @prisma/engines --workspace=apps/api
+      - name: Check Prisma CLI version
+        run: ./apps/api/node_modules/.bin/prisma -v
       - name: Generate Prisma client
-        run: npm exec --workspace=apps/api -- prisma generate --schema ../../prisma/schema.prisma
+        run: ./apps/api/node_modules/.bin/prisma generate --schema prisma/schema.prisma
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/qfx_ci
       - name: Build API
