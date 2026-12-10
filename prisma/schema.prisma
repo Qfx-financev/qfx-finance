@@ -49,6 +49,36 @@ enum InvestmentPlan {
   VIP
 }
 
+enum MiningProviderStatus {
+  UNVERIFIED
+  UNDER_REVIEW
+  VERIFIED
+  SUSPENDED
+}
+
+enum MiningDeviceStatus {
+  PLANNED
+  ORDERED
+  DEPLOYED
+  MAINTENANCE
+  RETIRED
+}
+
+enum MiningPlanStatus {
+  DRAFT
+  DISABLED
+  ACTIVE
+  ARCHIVED
+}
+
+enum MiningContractStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
 model User {
   id               String        @id @default(cuid())
   email            String        @unique
@@ -64,6 +94,7 @@ model User {
   wallets          Wallet[]
   transactions     Transaction[]
   investments      Investment[]
+  miningContracts  MiningContract[]
   balance          Decimal       @default(0) @db.Decimal(18, 8)
   stripeCustomerId String?
   isActive         Boolean       @default(true)
@@ -142,4 +173,79 @@ model InvestmentPlanConfig {
   durationDays Int
   isActive    Boolean        @default(true)
   createdAt   DateTime       @default(now())
+}
+
+
+// Mining infrastructure records are deliberately separate from investments.
+// New providers and equipment begin unverified/planned; customer contracts
+// cannot be activated until the underlying operation is independently verified.
+model MiningProvider {
+  id                String               @id @default(cuid())
+  name              String
+  website           String?
+  country           String?
+  contactName       String?
+  contactEmail      String?
+  status            MiningProviderStatus @default(UNVERIFIED)
+  verificationNotes String?
+  verifiedAt        DateTime?
+  verifiedBy        String?
+  devices           MiningDevice[]
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+}
+
+model MiningDevice {
+  id             String             @id @default(cuid())
+  providerId     String?
+  provider       MiningProvider?    @relation(fields: [providerId], references: [id])
+  label          String
+  manufacturer   String?
+  model          String?
+  serialNumber   String?            @unique
+  algorithm      String             @default("SHA-256")
+  hashrate       Decimal?           @db.Decimal(24, 8)
+  hashrateUnit   String?
+  powerWatts     Int?
+  location       String?
+  status         MiningDeviceStatus @default(PLANNED)
+  evidenceUrl    String?
+  verifiedAt     DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+}
+
+model MiningPlan {
+  id                 String           @id @default(cuid())
+  name               String
+  description        String?
+  currency           String           @default("USD")
+  minimumAmount      Decimal          @db.Decimal(18, 2)
+  maximumAmount      Decimal?         @db.Decimal(18, 2)
+  hashrate           Decimal?         @db.Decimal(24, 8)
+  hashrateUnit       String?
+  contractDurationDays Int?
+  feeDisclosure      String?
+  riskDisclosure     String?
+  status             MiningPlanStatus @default(DRAFT)
+  isCustomerPurchaseEnabled Boolean   @default(false)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  contracts          MiningContract[]
+}
+
+model MiningContract {
+  id                String               @id @default(cuid())
+  userId            String
+  user              User                 @relation(fields: [userId], references: [id])
+  planId            String
+  plan              MiningPlan           @relation(fields: [planId], references: [id])
+  amount            Decimal              @db.Decimal(18, 2)
+  currency          String               @default("USD")
+  status            MiningContractStatus @default(PENDING_VERIFICATION)
+  providerReference String?
+  activatedAt       DateTime?
+  expiresAt         DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
 }
