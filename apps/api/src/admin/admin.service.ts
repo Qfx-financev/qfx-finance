@@ -65,6 +65,14 @@ export class AdminService {
     }
     if (body.riskDisclosure !== undefined) data.riskDisclosure = body.riskDisclosure;
     if (body.feeDisclosure !== undefined) data.feeDisclosure = body.feeDisclosure;
+    const existing = await this.prisma.investmentProductPlan.findUnique({ where: { id }, select: { minimumAmount: true, maximumAmount: true } });
+    if (!existing) throw new NotFoundException('Investment plan not found');
+    const effectiveMinimum = data.minimumAmount ?? Number(existing.minimumAmount);
+    const effectiveMaximum = Object.prototype.hasOwnProperty.call(data, 'maximumAmount')
+      ? data.maximumAmount : (existing.maximumAmount === null ? null : Number(existing.maximumAmount));
+    if (effectiveMaximum !== null && effectiveMaximum < effectiveMinimum) {
+      throw new BadRequestException('maximumAmount cannot be lower than minimumAmount');
+    }
     if (body.status !== undefined && !['DRAFT', 'UNDER_REVIEW', 'DISABLED'].includes(body.status)) {
       throw new BadRequestException('Unsupported investment plan status');
     }
@@ -109,6 +117,14 @@ export class AdminService {
       ? null : this.requirePositiveNumber(body.maximumAmount, 'maximumAmount');
     if (body.feeDisclosure !== undefined) data.feeDisclosure = body.feeDisclosure;
     if (body.riskDisclosure !== undefined) data.riskDisclosure = body.riskDisclosure;
+    const existing = await this.prisma.miningPlan.findUnique({ where: { id }, select: { minimumAmount: true, maximumAmount: true } });
+    if (!existing) throw new NotFoundException('Mining plan not found');
+    const effectiveMinimum = data.minimumAmount ?? Number(existing.minimumAmount);
+    const effectiveMaximum = Object.prototype.hasOwnProperty.call(data, 'maximumAmount')
+      ? data.maximumAmount : (existing.maximumAmount === null ? null : Number(existing.maximumAmount));
+    if (effectiveMaximum !== null && effectiveMaximum < effectiveMinimum) {
+      throw new BadRequestException('maximumAmount cannot be lower than minimumAmount');
+    }
     if (body.status !== undefined && !['DRAFT', 'DISABLED', 'ARCHIVED'].includes(body.status)) {
       throw new BadRequestException('Mining plans cannot be activated through this endpoint');
     }
