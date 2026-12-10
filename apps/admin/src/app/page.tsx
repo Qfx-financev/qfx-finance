@@ -13,6 +13,11 @@ export default function AdminPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [kycDocs, setKycDocs] = useState<any[]>([]);
+  const [investmentPlans, setInvestmentPlans] = useState<any[]>([]);
+  const [miningPlans, setMiningPlans] = useState<any[]>([]);
+  const [miningProviders, setMiningProviders] = useState<any[]>([]);
+  const [miningDevices, setMiningDevices] = useState<any[]>([]);
+  const [catalogueError, setCatalogueError] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -39,6 +44,30 @@ export default function AdminPage() {
     if (r.ok) setKycDocs(await r.json());
   }, [token]);
 
+  const fetchCatalogue = useCallback(async () => {
+    setCatalogueError('');
+    try {
+      const endpoints = [
+        'investment-plans',
+        'mining/plans',
+        'mining/providers',
+        'mining/devices',
+      ];
+      const responses = await Promise.all(endpoints.map(path =>
+        fetch(`${API}/admin/${path}`, { headers })
+      ));
+      const failed = responses.find(response => !response.ok);
+      if (failed) throw new Error(`Catalogue request failed (${failed.status})`);
+      const [investments, mining, providers, devices] = await Promise.all(responses.map(response => response.json()));
+      setInvestmentPlans(investments);
+      setMiningPlans(mining);
+      setMiningProviders(providers);
+      setMiningDevices(devices);
+    } catch (error) {
+      setCatalogueError(error instanceof Error ? error.message : 'Could not load product records');
+    }
+  }, [token]);
+
   useEffect(() => {
     const saved = localStorage.getItem('qfx-admin-token');
     if (saved) setToken(saved);
@@ -50,6 +79,7 @@ export default function AdminPage() {
     if (tab === 'users') fetchUsers();
     if (tab === 'transactions') fetchTransactions();
     if (tab === 'kyc') fetchKyc();
+    if (['investment-plans', 'mining-plans', 'mining-operations'].includes(tab)) fetchCatalogue();
   }, [token, tab]);
 
   const login = async () => {
@@ -288,21 +318,18 @@ export default function AdminPage() {
               <strong style={{ color:'#ffa502' }}>Pre-launch controls</strong>
               <p style={{ color:'#a0aec0', marginTop:'6px', lineHeight:1.6 }}>These are proposed plan settings, not active offers. Subscriptions, deposits into plans, automated returns and contract activation remain disabled pending legal, operational and compliance approval.</p>
             </div>
+            {catalogueError && <div className="card" style={{ color:'#ff6b6b', marginBottom:'12px' }}>{catalogueError}</div>}
             <div className="card" style={{ padding:0, overflow:'hidden' }}>
               <div style={{ overflowX:'auto' }}>
-                <table><thead><tr><th>Plan</th><th>Term</th><th>Minimum</th><th>Currency</th><th>Status</th></tr></thead>
+                <table><thead><tr><th>Plan</th><th>Term</th><th>Minimum</th><th>Maximum</th><th>Status</th><th>Purchases</th></tr></thead>
                   <tbody>
-                    {[
-                      ['QFX Flex','3 months','$50','USD'],
-                      ['QFX Income','6 months','$250','USD'],
-                      ['QFX Balanced','9 months','$500','USD'],
-                      ['QFX Growth','12 months','$1,000','USD'],
-                    ].map(p=><tr key={p[0]}><td style={{fontWeight:600}}>{p[0]}</td><td>{p[1]}</td><td>{p[2]}</td><td>{p[3]}</td><td><span className="badge badge-warning">Pre-launch</span></td></tr>)}
+                    {investmentPlans.map(plan=><tr key={plan.id}><td style={{fontWeight:600}}>{plan.name}</td><td>{plan.termMonths} months</td><td>${Number(plan.minimumAmount).toLocaleString()}</td><td>{plan.maximumAmount == null ? '—' : `${Number(plan.maximumAmount).toLocaleString()}`}</td><td>{plan.status}</td><td>{plan.isCustomerPurchaseEnabled ? 'Enabled' : 'Disabled'}</td></tr>)}
+                    {investmentPlans.length===0&&<tr><td colSpan={6} style={{textAlign:'center',color:'#6b7280'}}>No saved investment plans yet.</td></tr>}
                   </tbody>
                 </table>
               </div>
             </div>
-            <p style={{ color:'#6b7280', marginTop:'12px', fontSize:'12px' }}>No fixed or guaranteed return is configured. Plan editing and activation will be connected to audited API endpoints in the next implementation stage.</p>
+            <p style={{ color:'#6b7280', marginTop:'12px', fontSize:'12px' }}>Records are loaded from the admin API. New plans remain drafts and customer purchases remain disabled.</p>
           </div>
         )}
 
@@ -314,11 +341,13 @@ export default function AdminPage() {
               <strong style={{ color:'#ffa502' }}>Mining sales are disabled</strong>
               <p style={{ color:'#a0aec0', marginTop:'6px', lineHeight:1.6 }}>QFX has not yet verified mining equipment or a mining provider. No hashrate, mining output, price, payout or contract availability is represented as real.</p>
             </div>
+            {catalogueError && <div className="card" style={{ color:'#ff6b6b', marginBottom:'12px' }}>{catalogueError}</div>}
             <div className="card" style={{ padding:0, overflow:'hidden' }}>
               <div style={{ overflowX:'auto' }}>
-                <table><thead><tr><th>Plan tier</th><th>Configuration</th><th>Purchase status</th></tr></thead>
+                <table><thead><tr><th>Plan</th><th>Minimum</th><th>Maximum</th><th>Duration</th><th>Status</th><th>Purchases</th></tr></thead>
                   <tbody>
-                    {['Mining Starter','Mining Standard','Mining Advanced','Mining Enterprise'].map(name=><tr key={name}><td style={{fontWeight:600}}>{name}</td><td style={{color:'#6b7280'}}>Awaiting verified capacity and commercial terms</td><td><span className="badge badge-warning">Disabled</span></td></tr>)}
+                    {miningPlans.map(plan=><tr key={plan.id}><td style={{fontWeight:600}}>{plan.name}</td><td>${Number(plan.minimumAmount).toLocaleString()}</td><td>{plan.maximumAmount == null ? '—' : `${Number(plan.maximumAmount).toLocaleString()}`}</td><td>{plan.contractDurationDays ? `${plan.contractDurationDays} days` : '—'}</td><td>{plan.status}</td><td>{plan.isCustomerPurchaseEnabled ? 'Enabled' : 'Disabled'}</td></tr>)}
+                    {miningPlans.length===0&&<tr><td colSpan={6} style={{textAlign:'center',color:'#6b7280'}}>No saved mining plans yet.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -330,17 +359,20 @@ export default function AdminPage() {
           <div>
             <h1 style={{ fontSize:'22px', fontWeight:700, marginBottom:'6px' }}>Mining Operations</h1>
             <p style={{ color:'#6b7280', marginBottom:'20px', fontSize:'13px' }}>Provider and equipment administration</p>
+            {catalogueError && <div className="card" style={{ color:'#ff6b6b', marginBottom:'12px' }}>{catalogueError}</div>}
             <div className="card" style={{ marginBottom:'14px' }}>
               <div style={{ display:'flex', justifyContent:'space-between', gap:'12px', flexWrap:'wrap' }}>
-                <div><strong>Mining providers</strong><p style={{ color:'#6b7280', marginTop:'5px' }}>No provider has been submitted or verified.</p></div>
-                <span className="badge badge-warning">0 verified</span>
+                <div><strong>Mining providers</strong><p style={{ color:'#6b7280', marginTop:'5px' }}>{miningProviders.length} recorded; {miningProviders.filter(item=>item.status==='VERIFIED').length} verified.</p></div>
+                <span className="badge badge-warning">{miningProviders.filter(item=>item.status==='VERIFIED').length} verified</span>
               </div>
+              {miningProviders.map(provider=><p key={provider.id} style={{fontSize:'12px',color:'#a0aec0',marginTop:'8px'}}>{provider.name} · {provider.status} · {provider._count?.devices ?? 0} devices</p>)}
             </div>
             <div className="card" style={{ marginBottom:'14px' }}>
               <div style={{ display:'flex', justifyContent:'space-between', gap:'12px', flexWrap:'wrap' }}>
-                <div><strong>Mining equipment</strong><p style={{ color:'#6b7280', marginTop:'5px' }}>No physical mining equipment has been registered.</p></div>
-                <span className="badge badge-warning">0 deployed</span>
+                <div><strong>Mining equipment</strong><p style={{ color:'#6b7280', marginTop:'5px' }}>{miningDevices.length} registered; {miningDevices.filter(item=>item.status==='DEPLOYED').length} deployed.</p></div>
+                <span className="badge badge-warning">{miningDevices.filter(item=>item.status==='DEPLOYED').length} deployed</span>
               </div>
+              {miningDevices.map(device=><p key={device.id} style={{fontSize:'12px',color:'#a0aec0',marginTop:'8px'}}>{device.label} · {device.status} · {device.provider?.name ?? 'No provider assigned'}</p>)}
             </div>
             <div className="card">
               <strong>Activation checklist</strong>
