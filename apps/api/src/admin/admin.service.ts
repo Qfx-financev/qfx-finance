@@ -22,6 +22,12 @@ export class AdminService {
     return number;
   }
 
+  private requireWholePositiveNumber(value: unknown, field: string): number {
+    const number = this.requirePositiveNumber(value, field);
+    if (!Number.isInteger(number)) throw new BadRequestException(field + ' must be a whole number');
+    return number;
+  }
+
   async getInvestmentPlans() {
     return this.prisma.investmentProductPlan.findMany({ orderBy: { createdAt: 'desc' } });
   }
@@ -102,7 +108,7 @@ export class AdminService {
         maximumAmount,
         hashrate: body.hashrate == null || body.hashrate === '' ? null : this.requirePositiveNumber(body.hashrate, 'hashrate'),
         hashrateUnit: typeof body.hashrateUnit === 'string' ? body.hashrateUnit : null,
-        contractDurationDays: body.contractDurationDays == null || body.contractDurationDays === '' ? null : Math.floor(this.requirePositiveNumber(body.contractDurationDays, 'contractDurationDays')),
+        contractDurationDays: body.contractDurationDays == null || body.contractDurationDays === '' ? null : this.requireWholePositiveNumber(body.contractDurationDays, 'contractDurationDays'),
         feeDisclosure: typeof body.feeDisclosure === 'string' ? body.feeDisclosure : null,
         riskDisclosure: typeof body.riskDisclosure === 'string' ? body.riskDisclosure : null,
         status: 'DRAFT',
@@ -123,9 +129,7 @@ export class AdminService {
     if (body.hashrate !== undefined) data.hashrate = body.hashrate === null || body.hashrate === '' ? null : this.requirePositiveNumber(body.hashrate, 'hashrate');
     if (body.hashrateUnit !== undefined) data.hashrateUnit = body.hashrateUnit;
     if (body.contractDurationDays !== undefined) {
-      const days = this.requirePositiveNumber(body.contractDurationDays, 'contractDurationDays');
-      if (!Number.isInteger(days)) throw new BadRequestException('contractDurationDays must be a whole number');
-      data.contractDurationDays = days;
+      data.contractDurationDays = this.requireWholePositiveNumber(body.contractDurationDays, 'contractDurationDays');
     }
     const existing = await this.prisma.miningPlan.findUnique({ where: { id }, select: { minimumAmount: true, maximumAmount: true } });
     if (!existing) throw new NotFoundException('Mining plan not found');
@@ -203,9 +207,10 @@ export class AdminService {
     for (const key of ['label', 'location'] as const) {
       if (body[key] !== undefined) data[key] = this.requireText(body[key], key);
     }
-    for (const key of ['providerId', 'manufacturer', 'model', 'serialNumber', 'algorithm', 'evidenceUrl', 'hashrateUnit'] as const) {
-      if (body[key] !== undefined) data[key] = body[key];
+    for (const key of ['manufacturer', 'model', 'serialNumber', 'algorithm', 'evidenceUrl', 'hashrateUnit'] as const) {
+      if (body[key] !== undefined) data[key] = body[key] === '' ? null : body[key];
     }
+    if (body.providerId !== undefined) data.providerId = body.providerId || null;
     if (body.hashrate !== undefined) data.hashrate = body.hashrate === null || body.hashrate === '' ? null : this.requirePositiveNumber(body.hashrate, 'hashrate');
     if (body.powerWatts !== undefined) data.powerWatts = body.powerWatts === null || body.powerWatts === '' ? null : Math.floor(this.requirePositiveNumber(body.powerWatts, 'powerWatts'));
     if (body.status !== undefined && !['PLANNED', 'ORDERED', 'MAINTENANCE', 'RETIRED'].includes(body.status)) {
