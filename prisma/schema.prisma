@@ -249,3 +249,28 @@ model MiningContract {
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
 }
+
+
+// Investment product catalogue is separate from legacy customer investment
+// contracts/configuration. No daily-return field exists on this model.
+enum InvestmentProductStatus {
+  DRAFT
+  UNDER_REVIEW
+  DISABLED
+}
+
+model InvestmentProductPlan {
+  id                    String                 @id @default(cuid())
+  name                  String
+  description           String?
+  currency              String                 @default("USD")
+  minimumAmount         Decimal                @db.Decimal(18, 2)
+  maximumAmount         Decimal?               @db.Decimal(18, 2)
+  termMonths            Int
+  riskDisclosure        String?
+  feeDisclosure         String?
+  status                InvestmentProductStatus @default(DRAFT)
+  isCustomerPurchaseEnabled Boolean            @default(false)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+}
