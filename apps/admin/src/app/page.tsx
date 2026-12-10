@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 
 const API = 'https://api.qfx-finance.com/api';
-type Tab = 'dashboard' | 'users' | 'transactions' | 'kyc';
+type Tab = 'dashboard' | 'users' | 'transactions' | 'kyc' | 'investment-plans' | 'mining-plans' | 'mining-operations';
 
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>('dashboard');
@@ -133,6 +133,9 @@ export default function AdminPage() {
     { id:'users' as Tab, label:'Users', icon:'◉' },
     { id:'transactions' as Tab, label:'Transactions', icon:'⇄' },
     { id:'kyc' as Tab, label:'KYC Queue', icon:'◈' },
+    { id:'investment-plans' as Tab, label:'Investment Plans', icon:'▤' },
+    { id:'mining-plans' as Tab, label:'Mining Plans', icon:'⌁' },
+    { id:'mining-operations' as Tab, label:'Mining Operations', icon:'⚙' },
   ];
 
   return (
@@ -276,6 +279,83 @@ export default function AdminPage() {
             </div>
           </div>
         )}
+
+        {tab==='investment-plans' && (
+          <div>
+            <h1 style={{ fontSize:'22px', fontWeight:700, marginBottom:'6px' }}>Investment Plans</h1>
+            <p style={{ color:'#6b7280', marginBottom:'20px', fontSize:'13px' }}>Proposed USD catalogue · one shared QFX administration portal</p>
+            <div className="card" style={{ marginBottom:'16px', borderColor:'rgba(255,165,2,0.25)' }}>
+              <strong style={{ color:'#ffa502' }}>Pre-launch controls</strong>
+              <p style={{ color:'#a0aec0', marginTop:'6px', lineHeight:1.6 }}>These are proposed plan settings, not active offers. Subscriptions, deposits into plans, automated returns and contract activation remain disabled pending legal, operational and compliance approval.</p>
+            </div>
+            <div className="card" style={{ padding:0, overflow:'hidden' }}>
+              <div style={{ overflowX:'auto' }}>
+                <table><thead><tr><th>Plan</th><th>Term</th><th>Minimum</th><th>Currency</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {[
+                      ['QFX Flex','3 months','$50','USD'],
+                      ['QFX Income','6 months','$250','USD'],
+                      ['QFX Balanced','9 months','$500','USD'],
+                      ['QFX Growth','12 months','$1,000','USD'],
+                    ].map(p=><tr key={p[0]}><td style={{fontWeight:600}}>{p[0]}</td><td>{p[1]}</td><td>{p[2]}</td><td>{p[3]}</td><td><span className="badge badge-warning">Pre-launch</span></td></tr>)}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <p style={{ color:'#6b7280', marginTop:'12px', fontSize:'12px' }}>No fixed or guaranteed return is configured. Plan editing and activation will be connected to audited API endpoints in the next implementation stage.</p>
+          </div>
+        )}
+
+        {tab==='mining-plans' && (
+          <div>
+            <h1 style={{ fontSize:'22px', fontWeight:700, marginBottom:'6px' }}>Mining Plans</h1>
+            <p style={{ color:'#6b7280', marginBottom:'20px', fontSize:'13px' }}>Mining plans are managed alongside investment plans under the same admin sign-in.</p>
+            <div className="card" style={{ marginBottom:'16px', borderColor:'rgba(255,165,2,0.25)' }}>
+              <strong style={{ color:'#ffa502' }}>Mining sales are disabled</strong>
+              <p style={{ color:'#a0aec0', marginTop:'6px', lineHeight:1.6 }}>QFX has not yet verified mining equipment or a mining provider. No hashrate, mining output, price, payout or contract availability is represented as real.</p>
+            </div>
+            <div className="card" style={{ padding:0, overflow:'hidden' }}>
+              <div style={{ overflowX:'auto' }}>
+                <table><thead><tr><th>Plan tier</th><th>Configuration</th><th>Purchase status</th></tr></thead>
+                  <tbody>
+                    {['Mining Starter','Mining Standard','Mining Advanced','Mining Enterprise'].map(name=><tr key={name}><td style={{fontWeight:600}}>{name}</td><td style={{color:'#6b7280'}}>Awaiting verified capacity and commercial terms</td><td><span className="badge badge-warning">Disabled</span></td></tr>)}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab==='mining-operations' && (
+          <div>
+            <h1 style={{ fontSize:'22px', fontWeight:700, marginBottom:'6px' }}>Mining Operations</h1>
+            <p style={{ color:'#6b7280', marginBottom:'20px', fontSize:'13px' }}>Provider and equipment administration</p>
+            <div className="card" style={{ marginBottom:'14px' }}>
+              <div style={{ display:'flex', justifyContent:'space-between', gap:'12px', flexWrap:'wrap' }}>
+                <div><strong>Mining providers</strong><p style={{ color:'#6b7280', marginTop:'5px' }}>No provider has been submitted or verified.</p></div>
+                <span className="badge badge-warning">0 verified</span>
+              </div>
+            </div>
+            <div className="card" style={{ marginBottom:'14px' }}>
+              <div style={{ display:'flex', justifyContent:'space-between', gap:'12px', flexWrap:'wrap' }}>
+                <div><strong>Mining equipment</strong><p style={{ color:'#6b7280', marginTop:'5px' }}>No physical mining equipment has been registered.</p></div>
+                <span className="badge badge-warning">0 deployed</span>
+              </div>
+            </div>
+            <div className="card">
+              <strong>Activation checklist</strong>
+              <ul style={{ color:'#a0aec0', margin:'12px 0 0 18px', lineHeight:1.9 }}>
+                <li>Provider identity and ownership verification</li>
+                <li>Equipment serial numbers, location and capacity evidence</li>
+                <li>Independent proof of hashrate and operational availability</li>
+                <li>Customer contract, fees, maintenance and payout terms</li>
+                <li>Legal and compliance approval recorded with evidence</li>
+              </ul>
+              <p style={{ color:'#ffa502', marginTop:'14px', fontSize:'12px' }}>Create, purchase and activation controls are intentionally unavailable until the API, audit trail and verification workflow are implemented.</p>
+            </div>
+          </div>
+        )}
+
       </main>
     </div>
   );
