@@ -13,9 +13,11 @@
     "lint": "npm run lint --workspaces --if-present"
   },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "concurrently": "^8.2.2",
+    "prisma": "5.22.0"
   },
   "dependencies": {
-    "redis": "^5.12.1"
+    "redis": "^5.12.1",
+    "@prisma/client": "5.22.0"
   }
 }
