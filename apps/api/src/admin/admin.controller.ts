@@ -1,5 +1,5 @@
 // admin.controller.ts
-import { Controller, Get, Patch, Param, Body, Request, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, Request, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -13,6 +13,61 @@ import { Role, KycStatus } from '@prisma/client';
 @Controller('admin')
 export class AdminController {
   constructor(private adminService: AdminService) {}
+
+
+  // Product catalogue management. These endpoints only create/edit draft records;
+  // purchase activation is intentionally not exposed before compliance readiness.
+  @Get('investment-plans')
+  getInvestmentPlans() { return this.adminService.getInvestmentPlans(); }
+
+  @Post('investment-plans')
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  createInvestmentPlan(@Body() body: any) { return this.adminService.createInvestmentPlan(body); }
+
+  @Patch('investment-plans/:id')
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  updateInvestmentPlan(@Param('id') id: string, @Body() body: any) {
+    return this.adminService.updateInvestmentPlan(id, body);
+  }
+
+  @Get('mining/plans')
+  getMiningPlans() { return this.adminService.getMiningPlans(); }
+
+  @Post('mining/plans')
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  createMiningPlan(@Body() body: any) { return this.adminService.createMiningPlan(body); }
+
+  @Patch('mining/plans/:id')
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  updateMiningPlan(@Param('id') id: string, @Body() body: any) {
+    return this.adminService.updateMiningPlan(id, body);
+  }
+
+  @Get('mining/providers')
+  getMiningProviders() { return this.adminService.getMiningProviders(); }
+
+  @Post('mining/providers')
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  createMiningProvider(@Body() body: any) { return this.adminService.createMiningProvider(body); }
+
+  @Patch('mining/providers/:id')
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  updateMiningProvider(@Param('id') id: string, @Body() body: any) {
+    return this.adminService.updateMiningProvider(id, body);
+  }
+
+  @Get('mining/devices')
+  getMiningDevices() { return this.adminService.getMiningDevices(); }
+
+  @Post('mining/devices')
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  createMiningDevice(@Body() body: any) { return this.adminService.createMiningDevice(body); }
+
+  @Patch('mining/devices/:id')
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  updateMiningDevice(@Param('id') id: string, @Body() body: any) {
+    return this.adminService.updateMiningDevice(id, body);
+  }
 
   @Get('users')
   getUsers(@Query() query: { page?: number; limit?: number; search?: string }) {
