@@ -6,6 +6,184 @@ import { Role, KycStatus, TransactionStatus } from '@prisma/client';
 export class AdminService {
   constructor(private prisma: PrismaService) {}
 
+
+  private requireText(value: unknown, field: string): string {
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new BadRequestException(field + ' is required');
+    }
+    return value.trim();
+  }
+
+  private requirePositiveNumber(value: unknown, field: string): number {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number <= 0) {
+      throw new BadRequestException(field + ' must be a positive number');
+    }
+    return number;
+  }
+
+  async getInvestmentPlans() {
+    return this.prisma.investmentProductPlan.findMany({ orderBy: { createdAt: 'desc' } });
+  }
+
+  async createInvestmentPlan(body: any) {
+    const termMonths = this.requirePositiveNumber(body.termMonths, 'termMonths');
+    if (!Number.isInteger(termMonths)) throw new BadRequestException('termMonths must be a whole number');
+    const minimumAmount = this.requirePositiveNumber(body.minimumAmount, 'minimumAmount');
+    const maximumAmount = body.maximumAmount == null || body.maximumAmount === ''
+      ? null : this.requirePositiveNumber(body.maximumAmount, 'maximumAmount');
+    if (maximumAmount !== null && maximumAmount < minimumAmount) {
+      throw new BadRequestException('maximumAmount cannot be lower than minimumAmount');
+    }
+    return this.prisma.investmentProductPlan.create({
+      data: {
+        name: this.requireText(body.name, 'name'),
+        description: typeof body.description === 'string' ? body.description : null,
+        currency: 'USD',
+        minimumAmount,
+        maximumAmount,
+        termMonths,
+        riskDisclosure: typeof body.riskDisclosure === 'string' ? body.riskDisclosure : null,
+        feeDisclosure: typeof body.feeDisclosure === 'string' ? body.feeDisclosure : null,
+        status: 'DRAFT',
+        isCustomerPurchaseEnabled: false,
+      },
+    });
+  }
+
+  async updateInvestmentPlan(id: string, body: any) {
+    const data: any = {};
+    if (body.name !== undefined) data.name = this.requireText(body.name, 'name');
+    if (body.description !== undefined) data.description = body.description;
+    if (body.minimumAmount !== undefined) data.minimumAmount = this.requirePositiveNumber(body.minimumAmount, 'minimumAmount');
+    if (body.maximumAmount !== undefined) data.maximumAmount = body.maximumAmount === null || body.maximumAmount === ''
+      ? null : this.requirePositiveNumber(body.maximumAmount, 'maximumAmount');
+    if (body.termMonths !== undefined) {
+      const term = this.requirePositiveNumber(body.termMonths, 'termMonths');
+      if (!Number.isInteger(term)) throw new BadRequestException('termMonths must be a whole number');
+      data.termMonths = term;
+    }
+    if (body.riskDisclosure !== undefined) data.riskDisclosure = body.riskDisclosure;
+    if (body.feeDisclosure !== undefined) data.feeDisclosure = body.feeDisclosure;
+    if (body.status !== undefined && !['DRAFT', 'UNDER_REVIEW', 'DISABLED'].includes(body.status)) {
+      throw new BadRequestException('Unsupported investment plan status');
+    }
+    if (body.status !== undefined) data.status = body.status;
+    // Never accept client/admin payloads that enable customer purchases here.
+    data.isCustomerPurchaseEnabled = false;
+    return this.prisma.investmentProductPlan.update({ where: { id }, data });
+  }
+
+  async getMiningPlans() {
+    return this.prisma.miningPlan.findMany({ orderBy: { createdAt: 'desc' } });
+  }
+
+  async createMiningPlan(body: any) {
+    const minimumAmount = this.requirePositiveNumber(body.minimumAmount, 'minimumAmount');
+    const maximumAmount = body.maximumAmount == null || body.maximumAmount === ''
+      ? null : this.requirePositiveNumber(body.maximumAmount, 'maximumAmount');
+    if (maximumAmount !== null && maximumAmount < minimumAmount) {
+      throw new BadRequestException('maximumAmount cannot be lower than minimumAmount');
+    }
+    return this.prisma.miningPlan.create({
+      data: {
+        name: this.requireText(body.name, 'name'),
+        description: typeof body.description === 'string' ? body.description : null,
+        currency: 'USD',
+        minimumAmount,
+        maximumAmount,
+        feeDisclosure: typeof body.feeDisclosure === 'string' ? body.feeDisclosure : null,
+        riskDisclosure: typeof body.riskDisclosure === 'string' ? body.riskDisclosure : null,
+        status: 'DRAFT',
+        isCustomerPurchaseEnabled: false,
+      },
+    });
+  }
+
+  async updateMiningPlan(id: string, body: any) {
+    const data: any = {};
+    if (body.name !== undefined) data.name = this.requireText(body.name, 'name');
+    if (body.description !== undefined) data.description = body.description;
+    if (body.minimumAmount !== undefined) data.minimumAmount = this.requirePositiveNumber(body.minimumAmount, 'minimumAmount');
+    if (body.maximumAmount !== undefined) data.maximumAmount = body.maximumAmount === null || body.maximumAmount === ''
+      ? null : this.requirePositiveNumber(body.maximumAmount, 'maximumAmount');
+    if (body.feeDisclosure !== undefined) data.feeDisclosure = body.feeDisclosure;
+    if (body.riskDisclosure !== undefined) data.riskDisclosure = body.riskDisclosure;
+    if (body.status !== undefined && !['DRAFT', 'DISABLED', 'ARCHIVED'].includes(body.status)) {
+      throw new BadRequestException('Mining plans cannot be activated through this endpoint');
+    }
+    if (body.status !== undefined) data.status = body.status;
+    data.isCustomerPurchaseEnabled = false;
+    return this.prisma.miningPlan.update({ where: { id }, data });
+  }
+
+  async getMiningProviders() {
+    return this.prisma.miningProvider.findMany({ include: { _count: { select: { devices: true } } }, orderBy: { createdAt: 'desc' } });
+  }
+
+  async createMiningProvider(body: any) {
+    return this.prisma.miningProvider.create({
+      data: {
+        name: this.requireText(body.name, 'name'),
+        website: typeof body.website === 'string' ? body.website : null,
+        country: typeof body.country === 'string' ? body.country : null,
+        contactName: typeof body.contactName === 'string' ? body.contactName : null,
+        contactEmail: typeof body.contactEmail === 'string' ? body.contactEmail : null,
+        status: 'UNVERIFIED',
+      },
+    });
+  }
+
+  async updateMiningProvider(id: string, body: any) {
+    const data: any = {};
+    if (body.name !== undefined) data.name = this.requireText(body.name, 'name');
+    for (const key of ['website', 'country', 'contactName', 'contactEmail', 'verificationNotes'] as const) {
+      if (body[key] !== undefined) data[key] = body[key];
+    }
+    if (body.status !== undefined && !['UNVERIFIED', 'UNDER_REVIEW', 'SUSPENDED'].includes(body.status)) {
+      throw new BadRequestException('Provider verification must be completed through a separately evidenced review');
+    }
+    if (body.status !== undefined) data.status = body.status;
+    data.verifiedAt = null;
+    data.verifiedBy = null;
+    return this.prisma.miningProvider.update({ where: { id }, data });
+  }
+
+  async getMiningDevices() {
+    return this.prisma.miningDevice.findMany({ include: { provider: { select: { id: true, name: true, status: true } } }, orderBy: { createdAt: 'desc' } });
+  }
+
+  async createMiningDevice(body: any) {
+    return this.prisma.miningDevice.create({
+      data: {
+        label: this.requireText(body.label, 'label'),
+        location: this.requireText(body.location, 'location'),
+        providerId: typeof body.providerId === 'string' && body.providerId ? body.providerId : null,
+        manufacturer: typeof body.manufacturer === 'string' ? body.manufacturer : null,
+        model: typeof body.model === 'string' ? body.model : null,
+        serialNumber: typeof body.serialNumber === 'string' && body.serialNumber ? body.serialNumber : null,
+        algorithm: typeof body.algorithm === 'string' && body.algorithm ? body.algorithm : 'SHA-256',
+        status: 'PLANNED',
+      },
+    });
+  }
+
+  async updateMiningDevice(id: string, body: any) {
+    const data: any = {};
+    for (const key of ['label', 'location'] as const) {
+      if (body[key] !== undefined) data[key] = this.requireText(body[key], key);
+    }
+    for (const key of ['providerId', 'manufacturer', 'model', 'serialNumber', 'algorithm', 'evidenceUrl'] as const) {
+      if (body[key] !== undefined) data[key] = body[key];
+    }
+    if (body.status !== undefined && !['PLANNED', 'ORDERED', 'MAINTENANCE', 'RETIRED'].includes(body.status)) {
+      throw new BadRequestException('Device deployment requires a separate verified evidence workflow');
+    }
+    if (body.status !== undefined) data.status = body.status;
+    data.verifiedAt = null;
+    return this.prisma.miningDevice.update({ where: { id }, data });
+  }
+
   async getUsers(query: { page?: number; limit?: number; search?: string }) {
     const page = query.page || 1;
     const limit = query.limit || 20;
